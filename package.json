@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "@tarikjabiri/dxf": "^2.8.9",
+    "dxf-writer": "^1.18.4",
+    "vite": "^7.1.11"
+  },
+  "name": "start-cad-web",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": ""
+}

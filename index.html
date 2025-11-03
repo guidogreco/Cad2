@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Task – Start CAD Web</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
+ <link rel="stylesheet" href="./css/style.css">
+
+
+
+
+
+</head>
+<body>
+  <h5>Task – Start CAD Web</h5>
+  <p>Disegna e manipola forme sul canvas. Esporta le entità in JSON e in DXF.</p>
+
+  <div id="toolbar">
+    <button class="tool-btn" data-tool="rectangle" id="rectBtn">Rettangolo</button>
+    <button class="tool-btn" data-tool="line" id="lineBtn">Linea</button>
+    <button class="tool-btn" data-tool="quota" id="quotaBtn">Quota</button>
+    <button class="tool-btn" data-tool="arc" id="arcBtn">Arco</button>
+    <button class="tool-btn" data-tool="circle" id="circleBtn">Cerchio</button>
+    <button class="tool-btn" data-tool="ellipse" id="ellipseBtn">Ellisse</button>
+    <button  id="exportJSONBtn">Esporta JSON</button>
+    <button  id="exportDXFBtn">Esporta DXF</button>
+  </div>
+
+  <canvas id="canvas" width="800" height="500"></canvas>
+
+  <h6>Output JSON:</h6>
+  <pre id="output"></pre>
+
+
+<script src="./js/dxf_bundle.js"></script>
+<script src="./js/dxf_wrapper.js"></script>
+<script>
+    // Ora DXFWriter è globale
+    const dxf = new DXFWriter();
+    dxf.drawLine(0, 0, 100, 100);
+    console.log(dxf.toDxfString());
+</script>
+<script src="./js/main.js"></script>
+
+
+</body>
+</html>
