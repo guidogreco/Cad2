@@ -26,3 +26,159 @@ button.active {
     color: white;
     border: 2px solid #0056b3;
 }
+
+/* Stili che hai fornito, ma ne mancano alcuni */
+#color-selector {
+    position: relative; /* CRITICO: Punto di riferimento per la palette assoluta */
+    display: inline-block;
+    margin-left: 10px;
+}
+
+/* Stili per la palette a tendina (AGGIUNGERE/VERIFICARE QUESTI BLOCCHI) */
+#dropdown-palette {
+    position: absolute; /* CRITICO: La fa "galleggiare" sopra gli elementi */
+    top: 100%; /* La posiziona esattamente sotto il pulsante padre */
+    left: 0;
+    z-index: 1000; /* CRITICO: Assicura che sia sopra il canvas e la toolbar */
+    
+    border: 1px solid #999;
+    background-color: #fff;
+    padding: 5px;
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.4);
+    
+    /* Layout per i bottoni interni */
+    display: grid;
+    grid-template-columns: repeat(4, 1fr); 
+    gap: 3px;
+    width: 120px;
+}
+
+/* Stili per i singoli bottoni colore (assicurati che siano piccoli e compatti) */
+#dropdown-palette .color-btn {
+    width: 20px;
+    height: 20px;
+    border: 1px solid #333;
+    padding: 0;
+    cursor: pointer;
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+/* --- NUOVI STILI PER IL PULSANTE PRINCIPALE --- */
+
+/* 1. Stile per il Bottone Principale */
+#currentColorBtn {
+    /* Rimuoviamo lo sfondo colorato */
+    background-color: #f0f0f0; /* Un grigio chiaro per l'aspetto di un bottone */
+    color: #333;
+    border: 1px solid #999;
+    
+    width: auto; /* Lascia che il contenuto definisca la larghezza */
+    height: 34px; 
+    cursor: pointer;
+    
+    /* Usiamo Flexbox per allineare gli elementi interni (Testo, Box, Freccia) */
+    display: flex;
+    align-items: center;
+    justify-content: space-between; /* Spazio tra gli elementi */
+    padding: 0 8px; /* Padding interno */
+}
+
+/* 2. Stile per il Quadratino del Colore Selezionato */
+#selectedColorBox {
+    /* Il quadratino che mostra il colore */
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 1px solid #333;
+    margin: 0 5px; /* Spazio attorno al box */
+}
+
+/* 3. Stile per la Freccia */
+.dropdown-arrow {
+    font-size: 0.8em;
+    margin-left: 5px;
+    line-height: 1; /* Assicura che la freccia sia ben centrata */
+}
+
+/* 4. Il resto del CSS per #color-selector e #dropdown-palette (posizione, z-index, ecc.) rimane lo stesso */
+#color-selector {
+    position: relative;
+    display: inline-block;
+    margin-left: 10px;
+}
+/* ... e tutti gli stili per #dropdown-palette e .hidden che abbiamo definito prima ... */
+.hidden {
+    display: none !important;
+}
+
+
+/* =========================================
+   STILI PER IL SELETTORE TIPO DI LINEA
+   ========================================= */
+
+/* 1. Contenitore Principale del Tipo Linea (equivalente a #color-selector) */
+#ltype-selector {
+    /* CRITICO: Posizionamento relativo per ancorare la tendina assoluta */
+    position: relative; 
+    display: inline-block;
+    margin-left: 10px; /* Separalo dagli altri bottoni */
+}
+
+/* 2. Palette a Tendina (equivalente a #dropdown-palette) */
+#dropdownLtypePalette {
+    /* CRITICO: La fa "galleggiare" sopra gli elementi */
+    position: absolute; 
+    /* La posiziona esattamente sotto il pulsante padre */
+    top: 100%; 
+    left: 0;
+    /* CRITICO: Assicura che sia sopra gli altri elementi */
+    z-index: 1000; 
+    
+    border: 1px solid #999;
+    background-color: #fff;
+    padding: 5px;
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.4);
+    
+    /* Layout per i bottoni interni (lista verticale) */
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+}
+
+/* 3. Pulsante Principale (equivalente a #currentColorBtn) */
+#ltypeDropdownToggle {
+    background-color: #f0f0f0; 
+    color: #333;
+    border: 1px solid #999;
+    
+    width: auto; 
+    height: 34px; 
+    cursor: pointer;
+    
+    /* Usiamo Flexbox per allineare gli elementi interni (Testo e Freccia) */
+    display: flex;
+    align-items: center;
+    justify-content: space-between; 
+    padding: 0 8px; 
+}
+
+/* 4. Stili per le singole opzioni di tipo linea */
+.ltype-option {
+    /* Rimuove lo stile del bottone di sistema */
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 5px 10px;
+    margin: 1px 0;
+    cursor: pointer;
+}
+
+.ltype-option:hover {
+    background-color: #eee;
+}
+
+/* =========================================
+   CLASSE NASCOSTA CRITICA
+   ========================================= */
+
+/* Assicurati che questa classe sia ben definita per nascondere */

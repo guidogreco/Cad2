@@ -6,11 +6,6 @@
   <title>Task – Start CAD Web</title>
   <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
  <link rel="stylesheet" href="./css/style.css">
-
-
-
-
-
 </head>
 <body>
   <h5>Task – Start CAD Web</h5>
@@ -23,6 +18,38 @@
     <button class="tool-btn" data-tool="arc" id="arcBtn">Arco</button>
     <button class="tool-btn" data-tool="circle" id="circleBtn">Cerchio</button>
     <button class="tool-btn" data-tool="ellipse" id="ellipseBtn">Ellisse</button>
+<div id="ltype-selector">
+        <button id="ltypeDropdownToggle" title="Seleziona Tipo Linea">
+            <span class="btn-label">Tipo Linea:</span> 
+            <span id="selectedLtypeText">Continua</span> <span class="dropdown-arrow">▼</span>
+        </button>
+        
+        <div id="dropdownLtypePalette" class="hidden">
+            <button class="ltype-option" data-ltype="CONTINUOUS">Continua</button>
+            
+            <button class="ltype-option tool-btn" data-ltype="DASHED" id="dashedBtn">Spezzata</button>
+            
+            <button class="ltype-option" data-ltype="DASHDOT">Tratto Punto</button>
+        </div>
+    </div>
+    <div id="color-selector">
+       <button id="currentColorBtn" title="Colore Corrente">
+        <span class="btn-label">Colore:</span> 
+        <span id="selectedColorBox" style="background-color: #000000;"></span>
+        <span class="dropdown-arrow">▼</span>
+        </button>
+        
+        <div id="dropdown-palette" class="hidden">
+            <button class="color-btn" data-color="#000000" style="background-color: #000000;" title="Nero"></button>
+            <button class="color-btn" data-color="#FF0000" style="background-color: #FF0000;" title="Rosso"></button>
+            <button class="color-btn" data-color="#0000FF" style="background-color: #0000FF;" title="Blu"></button>
+            <button class="color-btn" data-color="#008000" style="background-color: #008000;" title="Verde"></button>
+            <button class="color-btn" data-color="#FFFF00" style="background-color: #FFFF00;" title="Giallo"></button>
+            <button class="color-btn" data-color="#FFA500" style="background-color: #FFA500;" title="Arancione"></button>
+            <button class="color-btn" data-color="#800080" style="background-color: #800080;" title="Viola"></button>
+            <button class="color-btn" data-color="#A52A2A" style="background-color: #A52A2A;" title="Marrone"></button>
+        </div>
+    </div>
     <button  id="exportJSONBtn">Esporta JSON</button>
     <button  id="exportDXFBtn">Esporta DXF</button>
   </div>

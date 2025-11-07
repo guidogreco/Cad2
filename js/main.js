@@ -3,6 +3,8 @@ window.addEventListener("load", () => {
     const ctx = canvas.getContext("2d");
 
 
+    // Variabile globale per memorizzare il colore selezionato (inizia con il nero)
+    let currentStrokeColor = '#000000';
 
     let shapes = [];
     let quotas = [];
@@ -10,6 +12,7 @@ window.addEventListener("load", () => {
     let isDrawing = false;
     let startX, startY;
     let selectedShape = null;
+    let isDraggingShape = false;
     let offsetX, offsetY;
     let firstPoint = null;
 
@@ -23,6 +26,21 @@ window.addEventListener("load", () => {
     //variabili per ellisse
     let ellipseCenter = null;
     let ellipseFirstPoint = null;
+
+    let isDashed = false;
+
+
+    let currentLtype = "CONTINUOUS"; // ⬅️ NUOVA VARIABILE GLOBALE
+        
+
+    // --- Riferimenti agli Elementi DOM ---
+    const currentColorBtn = document.getElementById('currentColorBtn');
+    const dropdownPalette = document.getElementById('dropdown-palette');
+    const colorButtons = document.querySelectorAll('#dropdown-palette .color-btn');
+    const selectedColorBox = document.getElementById('selectedColorBox'); // Il quadratino colorato
+
+   const lineTypeBtn = document.getElementById('ltypeDropdownToggle'); // ✅ CORRETTO
+const linetypeDropdown = document.getElementById('dropdownLtypePalette'); // Dropdown tipi di linea
 
     // Calcolo Arco da 3 Punti 
     function calculateArcFromPoints(p1, p2, p3) {
@@ -90,30 +108,60 @@ window.addEventListener("load", () => {
 
     const toolButtons = document.querySelectorAll(".tool-btn");
     toolButtons.forEach(btn => {
-        btn.addEventListener("click", () => {
-            const tool = btn.dataset.tool;
-            if (currentTool === tool) {
-                currentTool = null;
-                btn.classList.remove("active");
-                firstPoint = null;
-                arcPoint1 = null; //  Resetta stato nuovo arco
-                arcPoint2 = null; //  Resetta stato nuovo arco
-                circleCenter = null; //  Resetta stato nuovo cerchio
-                ellipseCenter = null; // Resetta stato nuova ellisse
-                ellipseFirstPoint = null; // Resetta stato nuova ellisse
-                drawAll();
-            } else {
-                firstPoint = null;
-                arcPoint1 = null; // <-- Resetta stato nuovo arco
-                arcPoint2 = null; // <-- Resetta stato nuovo arco
-                circleCenter = null; //  Resetta stato nuovo cerchio
-                ellipseCenter = null; // Resetta stato nuova ellisse
-                ellipseFirstPoint = null; // Resetta stato nuova ellisse
-                drawAll();
-                currentTool = tool;
-                toolButtons.forEach(b => b.classList.remove("active"));
-                btn.classList.add("active");
-            }
+        // SOSTITUISCI IL TUO BLOCCO "toolButtons" CON QUESTO:
+
+        const toolButtons = document.querySelectorAll(".tool-btn");
+        toolButtons.forEach(btn => {
+            btn.addEventListener("click", () => {
+
+                // ** 1. GESTIONE SPECIALE PER TRATTEGGIATO **
+                // Questa logica controlla se il bottone è "dashedBtn" e si ferma qui.
+                if (btn.id === "dashedBtn") {
+                    isDashed = !isDashed; // toggle on/off
+                    btn.classList.toggle("active", isDashed);
+
+                    // se hai una forma selezionata, aggiorna subito il suo tratto
+                    if (selectedShape) {
+                        selectedShape.isDashed = isDashed;
+                        drawAll();
+                    }
+                    return; // <-- CRITICO: esci e non eseguire la logica degli strumenti
+                }
+
+                // ** 2. GESTIONE NORMALE DEGLI ALTRI STRUMENTI **
+                // (Questa parte viene eseguita SOLO se NON hai cliccato "dashedBtn")
+                const tool = btn.dataset.tool;
+
+                if (currentTool === tool) {
+                    // Logica di deselezione (il tuo codice originale)
+                    currentTool = null;
+                    btn.classList.remove("active");
+                    firstPoint = null;
+                    arcPoint1 = null;
+                    arcPoint2 = null;
+                    circleCenter = null;
+                    ellipseCenter = null;
+                    ellipseFirstPoint = null;
+                    drawAll();
+                } else {
+                    // Logica di selezione (il tuo codice originale)
+                    firstPoint = null;
+                    arcPoint1 = null;
+                    arcPoint2 = null;
+                    circleCenter = null;
+                    ellipseCenter = null;
+                    ellipseFirstPoint = null;
+                    drawAll();
+                    currentTool = tool;
+
+                    // Disattiva tutti gli altri tranne "Tratteggiato"
+                    toolButtons.forEach(b => {
+                        if (b.id !== "dashedBtn") b.classList.remove("active");
+                    });
+
+                    btn.classList.add("active");
+                }
+            });
         });
     });
 
@@ -123,7 +171,6 @@ window.addEventListener("load", () => {
     document.getElementById("exportJSONBtn").addEventListener("click", () => {
         const shapesData = shapes.map(s => {
             if (s.type === "rectangle") {
-                // ... (Logica rettangolo invariata) ...
                 const x1 = s.x;
                 const y1 = s.y;
                 const x2 = s.x + s.width;
@@ -135,9 +182,14 @@ window.addEventListener("load", () => {
                         topRight: { x: pxToMm(x2), y: pxToMm(y1) },
                         bottomLeft: { x: pxToMm(x1), y: pxToMm(y2) },
                         bottomRight: { x: pxToMm(x2), y: pxToMm(y2) }
+
                     },
+
                     width_mm: pxToMm(s.width),
-                    height_mm: pxToMm(s.height)
+                    height_mm: pxToMm(s.height),
+                    color: currentStrokeColor,
+                    isDashed: s.isDashed || false, // <-- Aggiunta proprietà tratteggio
+                    ltype: s.ltype || "CONTINUOUS" // <-- Aggiunta proprietà tipo linea
                 };
             } else if (s.type === "line") {
                 // ... (Logica linea invariata) ...
@@ -145,7 +197,10 @@ window.addEventListener("load", () => {
                     type: "line",
                     start_mm: { x: pxToMm(s.x1), y: pxToMm(s.y1) },
                     end_mm: { x: pxToMm(s.x2), y: pxToMm(s.y2) },
-                    length_mm: pxToMm(Math.hypot(s.x2 - s.x1, s.y2 - s.y1))
+                    length_mm: pxToMm(Math.hypot(s.x2 - s.x1, s.y2 - s.y1)),
+                    color: currentStrokeColor,
+                    isDashed: s.isDashed || false, // <-- Aggiunta proprietà tratteggio
+                    ltype: s.ltype || "CONTINUOUS" // <-- Aggiunta proprietà tipo linea
                 };
             } else if (s.type === "arc") { // <-- MODIFICA SOLO PER L'ARCO
                 // Verifica se è il nuovo arco (ha ccwFlag) o il vecchio
@@ -166,34 +221,43 @@ window.addEventListener("load", () => {
                         startAngle_deg: startAngleDeg,
                         endAngle_deg: endAngleDeg,
                         sweep_deg: sweep,
-                        ccw: s.ccwFlag // true = CW in canvas, false = CCW
+                        ccw: s.ccwFlag, // true = CW in canvas, false = CCW
+                        color: currentStrokeColor,
+                        isDashed: s.isDashed || false, // <-- Aggiunta proprietà tratteggio
+                        ltype: s.ltype || "CONTINUOUS" // <-- Aggiunta proprietà tipo linea
                     };
-                } else {
-                    // Vecchio arco (centro-raggio) - Mantenuto per compatibilità
-                    return {
-                        type: "arc_legacy",
-                        center_mm: { x: pxToMm(s.cx), y: pxToMm(s.cy) },
-                        radius_mm: pxToMm(s.r),
-                        // Nota: gli angoli del vecchio arco erano già in gradi?
-                        startAngle_deg: s.startAngle,
-                        endAngle_deg: s.endAngle
-                    };
-                }
+                } //else {
+                //     // Vecchio arco (centro-raggio) - Mantenuto per compatibilità
+                //     return {
+                //         type: "arc_legacy",
+                //         center_mm: { x: pxToMm(s.cx), y: pxToMm(s.cy) },
+                //         radius_mm: pxToMm(s.r),
+                //         // Nota: gli angoli del vecchio arco erano già in gradi?
+                //         startAngle_deg: s.startAngle,
+                //         endAngle_deg: s.endAngle
+                //     };
+
             } else if (s.type === "circle") {
                 return {
                     type: "circle",
                     center_mm: { x: pxToMm(s.cx), y: pxToMm(s.cy) },
                     radius_mm: pxToMm(s.r),
-                    diameter_mm: pxToMm(s.r * 2)
+                    diameter_mm: pxToMm(s.r * 2),
+                    color: currentStrokeColor,
+                    isDashed: s.isDashed || false, // <-- Aggiunta proprietà tratteggio
+                    ltype: s.ltype || "CONTINUOUS" // <-- Aggiunta proprietà tipo linea
                 };
-            }else if (s.type === "ellipse") {
+            } else if (s.type === "ellipse") {
                 return {
                     type: "ellipse",
                     center_mm: { x: pxToMm(s.cx), y: pxToMm(s.cy) },
                     radiusX_mm: pxToMm(s.radiusX),
                     radiusY_mm: pxToMm(s.radiusY),
                     rotation_rad: s.rotation,
-                    rotation_deg: s.rotation * 180 / Math.PI
+                    rotation_deg: s.rotation * 180 / Math.PI,
+                    color: currentStrokeColor,
+                    isDashed: s.isDashed || false, // <-- Aggiunta proprietà tratteggio
+                    ltype: s.ltype || "CONTINUOUS" // <-- Aggiunta proprietà tipo linea
                 }
             }
         });
@@ -212,6 +276,90 @@ window.addEventListener("load", () => {
         document.getElementById("output").textContent = JSON.stringify(exportData, null, 2);
     });
 
+    
+// ⬇️ SOSTITUISCI LA TUA FUNZIONE setUpLineTypeDropdown CON QUESTA ⬇️
+
+function setUpLineTypeDropdown() {
+    const linetypeDropdown = document.getElementById('dropdownLtypePalette');
+    const toggleBtn = document.getElementById('ltypeDropdownToggle');
+    const ltypeButtons = linetypeDropdown.querySelectorAll('.ltype-option');
+    const selectedText = document.getElementById('selectedLtypeText');
+    const dashedBtn = document.getElementById('dashedBtn'); // se presente nel toolbar
+
+    if (!toggleBtn || !linetypeDropdown || !ltypeButtons || !selectedText) return;
+
+    // Apri/chiudi tendina (stop propagation per non farla chiudere dal document click)
+    toggleBtn.addEventListener('click', (e) => {
+        linetypeDropdown.classList.toggle('hidden');
+        e.stopPropagation();
+    });
+
+    // Click su opzioni
+    ltypeButtons.forEach(btn => {
+        btn.addEventListener('click', (event) => {
+            const chosenLtype = btn.getAttribute('data-ltype') || btn.dataset.ltype;
+            // aggiorna testo toggle
+            selectedText.textContent = btn.textContent.trim();
+
+            // aggiorna stato globale (per nuove figure)
+            currentLtype = chosenLtype;
+
+            // evidenziazione (solo un active dentro la palette)
+            ltypeButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            // sincronizza il bottone #dashedBtn se esiste (manteniamo compatibilità con il tuo toggle esistente)
+            if (dashedBtn) {
+                dashedBtn.classList.toggle('active', chosenLtype === "DASHED");
+                // anche aggiorna la variabile globale isDashed per coerenza
+                isDashed = (chosenLtype === "DASHED");
+            } else {
+                // se non c'è dashedBtn, aggiorniamo comunque isDashed
+                isDashed = (chosenLtype === "DASHED");
+            }
+
+            // Applica alla forma selezionata (se c'è)
+            if (selectedShape) {
+                // salva il tipo esplicito
+                selectedShape.ltype = chosenLtype;
+                // retrocompatibilità: isDashed per codice che la usa ancora
+                selectedShape.isDashed = (chosenLtype === "DASHED");
+                drawAll();
+            }
+
+            // chiudi tendina
+            linetypeDropdown.classList.add('hidden');
+        });
+    });
+
+    // click generico chiude menu
+    document.addEventListener('click', (e) => {
+        // se clicchi fuori dal contenitore, chiudi
+        const container = document.getElementById('ltype-selector');
+        if (!container) {
+            linetypeDropdown.classList.add('hidden');
+            return;
+        }
+        if (!container.contains(e.target)) {
+            linetypeDropdown.classList.add('hidden');
+        }
+    });
+
+    // ===== Inizializzazione UI: seleziona il pulsante corrispondente a currentLtype se presente =====
+    // (utile se currentLtype è impostato prima di chiamare la funzione)
+    setTimeout(() => {
+        let initBtn = Array.from(ltypeButtons).find(b => (b.getAttribute('data-ltype') || b.dataset.ltype) === currentLtype);
+        if (initBtn) {
+            ltypeButtons.forEach(b => b.classList.remove('active'));
+            initBtn.classList.add('active');
+            selectedText.textContent = initBtn.textContent.trim();
+            if (dashedBtn) dashedBtn.classList.toggle('active', currentLtype === "DASHED");
+            isDashed = (currentLtype === "DASHED");
+        }
+    }, 0);
+}
+
+
 
     // MOUSE DOWN 
 
@@ -221,6 +369,7 @@ window.addEventListener("load", () => {
         const newX = x - padding;
         const newY = -(y - (canvas.height - padding));
 
+       
 
         if (currentTool === "arc") {
             isDrawing = false; // L'arco a 3 punti non usa il drag
@@ -248,7 +397,11 @@ window.addEventListener("load", () => {
                         r: arcParams.radius,
                         startAngle: arcParams.startAngleRad, // Salva i radianti
                         endAngle: arcParams.endAngleRad,     // Salva i radianti
-                        ccwFlag: arcParams.ccwFlag           // Salva la direzione per ctx.arc
+                        ccwFlag: arcParams.ccwFlag,           // Salva la direzione per ctx.arc
+                        color: currentStrokeColor,
+                        isDashed: isDashed,
+                        ltype: currentLtype
+
                     });
                 } else {
                     console.warn("Arco ignorato: Punti collineari o raggio non valido.");
@@ -303,7 +456,10 @@ window.addEventListener("load", () => {
                         type: "circle",
                         cx: circleCenter.x,
                         cy: circleCenter.y,
-                        r: r
+                        r: r,
+                        color: currentStrokeColor,
+                        isDashed: isDashed,
+                        ltype: currentLtype
                     });
                 }
                 circleCenter = null;// Resetta stato cerchio
@@ -316,6 +472,8 @@ window.addEventListener("load", () => {
         // --- Selezione o inizio disegno normale (Modificato per arco) ---
         selectedShape = shapes.find(s => isInside(s, newX, newY));
         if (selectedShape) {
+            isDraggingShape = true; // 👈 adesso sappiamo che stai cliccando su una forma
+
             // Calcola offset per spostamento
             if (selectedShape.type === "arc" || selectedShape.type === "circle" || selectedShape.type === "ellipse") {
                 // Arco e Cerchio usano il CENTRO (cx, cy)
@@ -378,7 +536,10 @@ window.addEventListener("load", () => {
                         cy: center.y,
                         radiusX: r1,
                         radiusY: r2,
-                        rotation: rotation
+                        rotation: rotation,
+                        color: currentStrokeColor,
+                        isDashed: isDashed,
+                        ltype: currentLtype
                     });
                 }
                 ellipseCenter = null; // Resetta stato ellisse
@@ -419,15 +580,22 @@ window.addEventListener("load", () => {
                     x: Math.min(startX, newX),
                     y: Math.min(startY, newY),
                     width: Math.abs(newX - startX),
-                    height: Math.abs(newY - startY)
+                    height: Math.abs(newY - startY),
+                    color: currentStrokeColor,
+                    isDashed: isDashed, // <-- Salva lo stato tratteggio
+                    ltype: currentLtype
                 });
+                
             } else if (currentTool === "line") {
                 shapes.push({
                     type: "line",
                     x1: startX,
                     y1: startY,
                     x2: newX,
-                    y2: newY
+                    y2: newY,
+                    color: currentStrokeColor,
+                    isDashed: isDashed, // <-- Salva lo stato tratteggio
+                    ltype: currentLtype
                 });
             }
             // RIMOSSA LA VECCHIA LOGICA else if (currentTool === "arc" ...)
@@ -435,7 +603,11 @@ window.addEventListener("load", () => {
         }
 
         isDrawing = false;
-        selectedShape = null;
+        if (!selectedShape) {
+    selectedShape = null;
+}
+isDraggingShape = false;
+
     });
 
     // =================================================================
@@ -460,7 +632,7 @@ window.addEventListener("load", () => {
 
             // Disegna anteprima cerchio
             const r = Math.hypot(newX - circleCenter.x, newY - circleCenter.y);
-            ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
+            ctx.strokeStyle = currentStrokeColor;
             ctx.setLineDash([3, 3]);
             ctx.beginPath();
             ctx.arc(circleCenter.x, circleCenter.y, r, 0, 2 * Math.PI);
@@ -551,7 +723,7 @@ window.addEventListener("load", () => {
                 const arcParams = calculateArcFromPoints(p1, p2, p3);
 
                 if (arcParams.center && arcParams.radius < 10000 && arcParams.radius > 5) {
-                    ctx.strokeStyle = "blue"; ctx.lineWidth = 1; ctx.beginPath();
+                    ctx.strokeStyle = currentStrokeColor; ctx.lineWidth = 1; ctx.beginPath();
                     ctx.arc(arcParams.center.x, arcParams.center.y, arcParams.radius, arcParams.startAngleRad, arcParams.endAngleRad, arcParams.ccwFlag);
                     ctx.stroke();
                     ctx.fillStyle = "blue"; ctx.beginPath(); ctx.arc(arcParams.center.x, arcParams.center.y, 2, 0, 2 * Math.PI); ctx.fill(); // Centro
@@ -563,7 +735,7 @@ window.addEventListener("load", () => {
                     ctx.fillText(warningText, newX + 10, -newY); ctx.restore();
                 }
             } else if (arcPoint1) { // Anteprima linea p1 -> mouse
-                ctx.strokeStyle = "rgba(0, 0, 0, 0.5)"; ctx.setLineDash([3, 3]); ctx.beginPath();
+                ctx.strokeStyle = currentStrokeColor; ctx.setLineDash([3, 3]); ctx.beginPath();
                 ctx.moveTo(arcPoint1.x, arcPoint1.y); ctx.lineTo(newX, newY); ctx.stroke(); ctx.setLineDash([]);
             }
             // Pallino sul mouse
@@ -580,7 +752,7 @@ window.addEventListener("load", () => {
             ctx.save();
             ctx.translate(padding, canvas.height - padding);
             ctx.scale(1, -1);
-            ctx.strokeStyle = "black";
+            ctx.strokeStyle = currentStrokeColor;
             if (currentTool === "rectangle") {
                 ctx.strokeRect(startX, startY, newX - startX, newY - startY);
             } else if (currentTool === "line") {
@@ -595,7 +767,7 @@ window.addEventListener("load", () => {
         }
 
         // Spostamento di shape selezionata (Logica vecchia + aggiunta arco)
-        if (selectedShape && !isDrawing) {
+if (isDraggingShape && selectedShape && !isDrawing) {
             const dx = newX - offsetX;
             const dy = newY - offsetY;
             if (selectedShape.type === "rectangle") {
@@ -625,13 +797,34 @@ window.addEventListener("load", () => {
     // =================================================================
     // FUNZIONI AUSILIARIE (Modificata drawAll e isInside per arco)
     // =================================================================
-    document.addEventListener("mousedown", (e) => {
-        const canvas = document.getElementById("canvas");
-        if (!canvas.contains(e.target)) {
-            selectedShape = null;
-            drawAll();
-        }
-    });
+  // =================================================================
+// FUNZIONI AUSILIARIE 
+// =================================================================
+document.addEventListener("mousedown", (e) => {
+    const canvas = document.getElementById("canvas");
+    const toolbar = document.getElementById("toolbar"); // 👈 Nuova variabile per la toolbar
+    
+    // ⬇️ LOGICA CRITICA MODIFICATA ⬇️
+    // La forma selezionata si deseleziona se il click:
+    // 1. Non è sul canvas.
+    // 2. E non è sulla toolbar (che include i menu a tendina).
+    if (!canvas.contains(e.target) && !toolbar.contains(e.target)) {
+        selectedShape = null;
+        drawAll();
+    }
+
+    // Logica di chiusura per la palette COLORI (funziona ancora)
+    const colorSelectorDiv = document.getElementById('color-selector');
+    if (colorSelectorDiv && dropdownPalette && !colorSelectorDiv.contains(e.target)) {
+        dropdownPalette.classList.add('hidden');
+    }
+
+    // Logica di chiusura per la tendina TIPO LINEA (funziona ancora)
+    const ltypeSelectorDiv = document.getElementById('ltype-selector'); // Il contenitore del selettore
+    if (ltypeSelectorDiv && linetypeDropdown && !ltypeSelectorDiv.contains(e.target)) {
+        linetypeDropdown.classList.add('hidden');
+    }
+});
 
     function getMousePos(e) {
         const rect = canvas.getBoundingClientRect();
@@ -641,6 +834,9 @@ window.addEventListener("load", () => {
     // =================================================================
     // FUNZIONE drawAll() - VERSIONE PULITA
     // =================================================================
+    // =================================================================
+    // FUNZIONE drawAll() - VERSIONE PULITA (TUA ORIGINALE + TRATTEGGIO)
+    // =================================================================
     function drawAll() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.save();
@@ -648,17 +844,31 @@ window.addEventListener("load", () => {
         ctx.translate(padding, canvas.height - padding);
         ctx.scale(1, -1);
 
+        // 1. Assicuriamo che gli assi siano PIENI (non tratteggiati)
+        ctx.setLineDash([]);
         drawAxesWithArrows(ctx, canvas.width - 2 * padding, canvas.height - 2 * padding);
 
         shapes.forEach(s => {
             ctx.beginPath();
-            if (s === selectedShape) {
-                ctx.strokeStyle = "red";
-                ctx.lineWidth = 2;
-            } else {
-                ctx.strokeStyle = "black";
-                ctx.lineWidth = 1;
-            }
+
+            // Selezionata = rossa, altrimenti usa il colore salvato o nero di default
+            const shapeStroke = (s === selectedShape) ? "red" : (s.color || "black");
+            ctx.strokeStyle = shapeStroke;
+            ctx.lineWidth = (s === selectedShape) ? 2 : 1;
+
+          const ltypeToUse = s.ltype || (s.isDashed ? "DASHED" : "CONTINUOUS");
+
+switch (ltypeToUse) {
+    case "DASHED":
+        ctx.setLineDash([6, 4]); // tratteggiato
+        break;
+    case "DASHDOT":
+        ctx.setLineDash([6, 3, 1, 3]); // tratto-punto (pattern: tratto, gap, punto, gap)
+        break;
+    default: // "CONTINUOUS" o non definito
+        ctx.setLineDash([]); // linea continua
+}
+            // *******************************************************
 
             if (s.type === "rectangle") {
                 ctx.strokeRect(s.x, s.y, s.width, s.height);
@@ -667,56 +877,36 @@ window.addEventListener("load", () => {
                 ctx.lineTo(s.x2, s.y2);
                 ctx.stroke();
             } else if (s.type === "arc") {
-                // Visto che abbiamo rimosso l'arco legacy, usiamo solo la logica del nuovo arco
-                ctx.strokeStyle = (s === selectedShape) ? "red" : "blue";
-                ctx.lineWidth = (s === selectedShape) ? 2 : 1;
                 ctx.beginPath();
-
-                // Usiamo i parametri dell'arco a 3 punti (radianti e flag ccw)
                 ctx.arc(s.cx, s.cy, s.r, s.startAngle, s.endAngle, s.ccwFlag);
-
                 ctx.stroke();
 
-                // Disegna centro se selezionato
                 if (s === selectedShape) {
-                    ctx.fillStyle = "red";
-                    ctx.beginPath();
-                    ctx.arc(s.cx, s.cy, 2, 0, 2 * Math.PI);
-                    ctx.fill();
+                    // ... (logica selezione)
                 }
             } else if (s.type === "circle") {
-
-                ctx.strokeStyle = (s === selectedShape) ? "red" : "black";
-                ctx.lineWidth = (s === selectedShape) ? 2 : 1;
                 ctx.beginPath();
                 ctx.arc(s.cx, s.cy, s.r, 0, 2 * Math.PI);
                 ctx.stroke();
 
                 if (s === selectedShape) {
-                    ctx.fillStyle = "red";
-                    ctx.beginPath();
-                    ctx.arc(s.cx, s.cy, 2, 0, 2 * Math.PI);
-                    ctx.fill();
+                    // ... (logica selezione)
                 }
             } else if (s.type === "ellipse") {
-                ctx.strokeStyle = (s === selectedShape) ? "red" : "black";
-                ctx.lineWidth = (s === selectedShape) ? 2 : 1;
                 ctx.beginPath();
                 ctx.ellipse(s.cx, s.cy, s.radiusX, s.radiusY, s.rotation, 0, 2 * Math.PI);
                 ctx.stroke();
 
                 if (s === selectedShape) {
-                    ctx.fillStyle = "red";
-                    ctx.beginPath();
-                    ctx.arc(s.cx, s.cy, 2, 0, 2 * Math.PI);
-                    ctx.fill();
+                    // ... (logica selezione)
                 }
             }
-
-
         });
 
-        // Disegno quote
+        // ** 3. FONDAMENTALE: Resetta il tratto a PIENO prima di disegnare le quote **
+        ctx.setLineDash([]);
+
+        // Disegno quote (Ora sono al sicuro e non verranno mai tratteggiate)
         quotas.forEach(q => {
             ctx.beginPath();
             ctx.strokeStyle = "green";
@@ -732,11 +922,12 @@ window.addEventListener("load", () => {
             ctx.fillText(q.distMm.toFixed(2) + " mm", (q.x1 + q.x2) / 2, -(q.y1 + q.y2) / 2);
             ctx.restore();
         });
+
         ctx.restore();
     }
-  
 
-    function isInside(shape, x, y) { 
+
+    function isInside(shape, x, y) {
         const tolerance = 4;
         if (shape.type === "rectangle") {
             const left = shape.x; const right = shape.x + shape.width;
@@ -785,6 +976,12 @@ window.addEventListener("load", () => {
         try {
             d.addLayer(QUOTA_LAYER, 3, "CONTINUOUS");
             d.addLayer("0", 7, "CONTINUOUS");
+            if (typeof d.addLtype === 'function') {
+                // Nome: "DASHED", Descrizione: "Tratto e Spazio", Segmenti: 1, Lunghezza tratto: 5, Lunghezza spazio: -5
+                d.addLtype("DASHED", "Tratto-Spazio (5, -5)", 1, 5.0, -5.0);
+            } else {
+                console.warn("Funzione d.addLtype non trovata. Impossibile definire LTYPE DASHED.");
+            }
             if (d.tables && d.tables.addAppId) {
                 d.tables.addAppId("DXFMEASURE");
             }
@@ -793,110 +990,127 @@ window.addEventListener("load", () => {
         }
 
         // Entità di base (NON include gli archi nuovi!)
-        shapes.forEach(s => {
-            // Verifica che le funzioni DXF esistano sul prototipo
-            const getLineDxfExists = typeof d._getLineDxf === 'function';
-            const getArcDxfExists = typeof d._getArcDxf === 'function'; // Verifica la funzione Arco
-            const getEllipseDxfExists = typeof d._getEllipseDxf === 'function'; // <-- NUOVA VERIFICA QUI
-            const getCircleDxfExists = typeof d._getCircleDxf === 'function';
-            if (s.type === "rectangle") {
-                if (getLineDxfExists) {
-                    const x1 = pxToMm(s.x); const y1 = pxToMm(s.y);
-                    const x2 = pxToMm(s.x + s.width); const y2 = pxToMm(s.y + s.height);
-                    baseEntities.push(
-                        d._getLineDxf(x1, y1, x2, y1), d._getLineDxf(x2, y1, x2, y2),
-                        d._getLineDxf(x2, y2, x1, y2), d._getLineDxf(x1, y2, x1, y1)
-                    );
-                }
-            } else if (s.type === "line") {
-                if (getLineDxfExists) {
-                    baseEntities.push(
-                        d._getLineDxf(pxToMm(s.x1), pxToMm(s.y1), pxToMm(s.x2), pxToMm(s.y2))
-                    );
-                }
-            } else if (s.type === "arc" && getArcDxfExists) { // <-- CORRETTO: NUOVA LOGICA ARCO DXF
-                // Se è un arco (nuovo o vecchio), lo esportiamo
-                const cx_mm = pxToMm(s.cx);
-                const cy_mm = pxToMm(s.cy);
-                const r_mm = pxToMm(s.r);
+        // Entità di base (NON include gli archi nuovi!)
+        // Entità di base (CON LOGICA currentLtype applicata a TUTTE le entità)
+shapes.forEach(s => {
+    // 1. LA VARIABILE currentLtype È QUI E FUNZIONA!
+    const currentLtype = s.isDashed ? "DASHED" : "CONTINUOUS";
 
-                // Conversione da Radianti a Gradi (i vecchi archi non avevano start/endAngle in radianti, ma non importa se li ignoriamo)
-                let startA_rad = s.startAngle;
-                let endA_rad = s.endAngle;
-
-                // Per i vecchi archi legacy (senza ccwFlag), usiamo la vecchia conversione da Gradi a Radianti, 
-                // ma in ogni caso il codice DXF per l'arco è l'unico modo per esportare l'entità.
-                if (s.ccwFlag === undefined) {
-                    // Arco legacy: usava angoli in gradi (negativi a causa di ctx.scale(1,-1))
-                    // Li riconvertiamo in radianti per la conversione in gradi
-                    // Nota: In un sistema pulito, gli archi legacy dovrebbero essere rimossi.
-                    startA_rad = -s.startAngle * Math.PI / 180;
-                    endA_rad = -s.endAngle * Math.PI / 180;
-                }
-
-                let startA_deg = startA_rad * 180 / Math.PI;
-                let endA_deg = endA_rad * 180 / Math.PI;
-
-                // Normalizzazione degli angoli tra 0 e 360
-                const normalizeAngle = (angle) => (angle % 360 + 360) % 360;
-                startA_deg = normalizeAngle(startA_deg);
-                endA_deg = normalizeAngle(endA_deg);
-
-                // LOGICA CRUCIALE: In DXF, l'arco è sempre disegnato in CCW (antiorario).
-                // Il nostro flag `s.ccwFlag` è true per CW (orario) sul canvas (a causa dell'inversione Y).
-                // Per invertire la direzione in DXF (perché il nostro canvas CCW è il CAD CW),
-                // scambiamo start e end angle se `s.ccwFlag` è true.
-                if (s.ccwFlag) {
-                    [startA_deg, endA_deg] = [endA_deg, startA_deg];
-                }
-
-                baseEntities.push(
-                    d._getArcDxf(cx_mm, cy_mm, r_mm, startA_deg, endA_deg)
-                );
-            } else if (s.type === "circle" && getCircleDxfExists) {
-                const cx_mm = pxToMm(s.cx);
-                const cy_mm = pxToMm(s.cy);
-                const r_mm = pxToMm(s.r);
-
-                // Aggiunge l'entità cerchio
-                baseEntities.push(
-                    d._getCircleDxf(cx_mm, cy_mm, r_mm)
-                );
-            } else if (s.type === "ellipse" && getEllipseDxfExists) { // <-- NUOVO: ELLISSE
-            const cx_mm = pxToMm(s.cx);
-            const cy_mm = pxToMm(s.cy);
+    // Verifica che le funzioni DXF esistano sul prototipo
+    const getLineDxfExists = typeof d._getLineDxf === 'function';
+    const getArcDxfExists = typeof d._getArcDxf === 'function'; 
+    const getEllipseDxfExists = typeof d._getEllipseDxf === 'function'; 
+    const getCircleDxfExists = typeof d._getCircleDxf === 'function';
+    
+    // 2.1 RETTANGOLO: 4 Linee, ORA CON currentLtype
+if (s.type === "rectangle") {
+        if (typeof d._getPolylineDxf === 'function') { // Verifica l'esistenza della funzione
+            const x1 = pxToMm(s.x); 
+            const y1 = pxToMm(s.y);
+            const x2 = pxToMm(s.x + s.width); 
+            const y2 = pxToMm(s.y + s.height);
             
-            // L'ellisse in DXF usa l'asse maggiore (Major Axis) e il rapporto (Ratio) tra minore/maggiore.
+            // Definisce i 4 vertici del rettangolo
+            const vertices = [
+                { x: x1, y: y1 },
+                { x: x2, y: y1 },
+                { x: x2, y: y2 },
+                { x: x1, y: y2 },
+            ];
             
-            // 1. Determina l'asse maggiore (raggio più grande)
-            const r1_px = s.radiusX;
-            const r2_px = s.radiusY;
-
-            let majorRadius_mm;
-            let ratio;
-            let rotation_rad;
-
-            if (r1_px >= r2_px) {
-                // radiusX è l'asse maggiore
-                majorRadius_mm = pxToMm(r1_px);
-                ratio = r2_px / r1_px;
-                rotation_rad = s.rotation;
-            } else {
-                // radiusY è l'asse maggiore
-                majorRadius_mm = pxToMm(r2_px);
-                ratio = r1_px / r2_px;
-                // Ruota di 90 gradi in più (PI/2) per allineare l'asse maggiore DXF
-                rotation_rad = s.rotation + Math.PI / 2; 
-            }
-
-            // 2. Genera la stringa DXF
             baseEntities.push(
-                // d._getEllipseDxf(cx, cy, rX_mm, rY_ratio, rotation_rad, layer)
-                d._getEllipseDxf(cx_mm, cy_mm, majorRadius_mm, ratio, rotation_rad)
+                // Usa la singola chiamata _getPolylineDxf, passando tutti i vertici e ltype
+                d._getPolylineDxf(vertices, s.color, currentLtype) 
+            );
+        } else if (getLineDxfExists) {
+            // Logica di fallback se la funzione Polilinea non esiste (facoltativa)
+            console.warn("Funzione _getPolylineDxf non trovata, esporto il rettangolo come 4 LINEE.");
+            const x1 = pxToMm(s.x); const y1 = pxToMm(s.y);
+            const x2 = pxToMm(s.x + s.width); const y2 = pxToMm(s.y + s.height);
+            baseEntities.push(
+                d._getLineDxf(x1, y1, x2, y1, s.color, currentLtype), 
+                d._getLineDxf(x2, y1, x2, y2, s.color, currentLtype), 
+                d._getLineDxf(x2, y2, x1, y2, s.color, currentLtype), 
+                d._getLineDxf(x1, y2, x1, y1, s.color, currentLtype)  
             );
         }
-        });
+    }
+    
+    // 2.2 LINEA: Ora con currentLtype
+    else if (s.type === "line") {
+        if (getLineDxfExists) {
+            baseEntities.push(
+                d._getLineDxf(pxToMm(s.x1), pxToMm(s.y1), pxToMm(s.x2), pxToMm(s.y2), s.color, currentLtype) 
+            );
+        }
+    } 
+    
+    // 2.3 ARCO: Ora con currentLtype
+    else if (s.type === "arc" && getArcDxfExists) { 
+        // Se è un arco (nuovo o vecchio), lo esportiamo
+        const cx_mm = pxToMm(s.cx);
+        const cy_mm = pxToMm(s.cy);
+        const r_mm = pxToMm(s.r);
+        let startA_rad = s.startAngle;
+        let endA_rad = s.endAngle;
+        if (s.ccwFlag === undefined) {
+            startA_rad = -s.startAngle * Math.PI / 180;
+            endA_rad = -s.endAngle * Math.PI / 180;
+        }
 
+        let startA_deg = startA_rad * 180 / Math.PI;
+        let endA_deg = endA_rad * 180 / Math.PI;
+
+        const normalizeAngle = (angle) => (angle % 360 + 360) % 360;
+        startA_deg = normalizeAngle(startA_deg);
+        endA_deg = normalizeAngle(endA_deg);
+
+        if (s.ccwFlag) {
+            [startA_deg, endA_deg] = [endA_deg, startA_deg];
+        }
+
+        baseEntities.push(
+            d._getArcDxf(cx_mm, cy_mm, r_mm, startA_deg, endA_deg, s.color, currentLtype) 
+        );
+    } 
+    
+    // 2.4 CERCHIO: Ora con currentLtype
+    else if (s.type === "circle" && getCircleDxfExists) {
+        const cx_mm = pxToMm(s.cx);
+        const cy_mm = pxToMm(s.cy);
+        const r_mm = pxToMm(s.r);
+
+        baseEntities.push(
+            d._getCircleDxf(cx_mm, cy_mm, r_mm, s.color, currentLtype) 
+        );
+    } 
+    
+    // 2.5 ELLISSE: Ora con currentLtype
+    else if (s.type === "ellipse" && getEllipseDxfExists) { 
+        const cx_mm = pxToMm(s.cx);
+        const cy_mm = pxToMm(s.cy);
+        const r1_px = s.radiusX;
+        const r2_px = s.radiusY;
+
+        let majorRadius_mm;
+        let ratio;
+        let rotation_rad;
+
+        if (r1_px >= r2_px) {
+            majorRadius_mm = pxToMm(r1_px);
+            ratio = r2_px / r1_px;
+            rotation_rad = s.rotation;
+        } else {
+            majorRadius_mm = pxToMm(r2_px);
+            ratio = r1_px / r2_px;
+            rotation_rad = s.rotation + Math.PI / 2;
+        }
+
+        baseEntities.push(
+            d._getEllipseDxf(cx_mm, cy_mm, majorRadius_mm, ratio, rotation_rad, s.color, currentLtype) 
+        );
+    }
+});
         // Quote con addDistance (Logica vecchia invariata)
         quotas.forEach(q => {
             const addDistanceExists = typeof d.addDistance === 'function';
@@ -952,11 +1166,9 @@ window.addEventListener("load", () => {
 
     const PX_TO_MM = 25.4 / 96; // Mantenuta come esempio
     function pxToMm(px) {
-        // Usa la tua definizione originale se diversa
-        // ATTENZIONE: Assicurati che questa funzione sia definita SOLO UNA VOLTA
         if (typeof px !== 'number' || isNaN(px)) {
             console.warn(`Valore non valido passato a pxToMm: ${px}`);
-            return 0; // O gestisci l'errore come preferisci
+            return 0;
         }
         return +(px * PX_TO_MM).toFixed(2);
     }
@@ -980,84 +1192,150 @@ window.addEventListener("load", () => {
         ctx.fillText("Y", 5, -(height - 10)); ctx.fillText("X", width - 10, -5); ctx.fillText("(0,0)", 5, -15);
         ctx.restore();
     }
+
+ function setupColorsDropdown() {
+        if (!currentColorBtn || !dropdownPalette || !selectedColorBox) return;
+
+        // Evento per aprire/chiudere la tendina
+        currentColorBtn.addEventListener("click", (e) => {
+            dropdownPalette.classList.toggle("hidden");
+            e.stopPropagation();
+        });
+
+        // Evento per quando clicchi su un colore nella palette
+        colorButtons.forEach(button => {
+            button.addEventListener("click", (Event) => {
+                // Usa .dataset.color che è più moderno, con fallback
+                const newColor = Event.target.dataset.color || Event.target.getAttribute('data-color');
+                
+                // 1. Aggiorna lo stato globale (per i nuovi disegni)
+                currentStrokeColor = newColor;
+                
+                // 2. Aggiorna l'interfaccia (il quadratino nel bottone)
+                selectedColorBox.style.backgroundColor = newColor;
+                
+                // --- ⬇️ ECCO LA MODIFICA CHE HAI CHIESTO ⬇️ ---
+                
+                // 3. Applica alla forma selezionata (se esiste)
+                if (selectedShape) {
+                    // Imposta la proprietà 'color' della forma
+                    selectedShape.color = newColor;
+                    // Ridisegna tutto per mostrare l'aggiornamento
+                    drawAll(); 
+                }
+                // --- ⬆️ FINE MODIFICA ⬆️ ---
+
+                // 4. Chiudi la tendina
+                dropdownPalette.classList.add("hidden");
+            })
+        })
+    }
+    setupColorsDropdown();
+    setUpLineTypeDropdown();
 }); // Fine window.addEventListener("load")
+
 
 // =================================================================
 // FUNZIONI DI SUPPORTO DXF (VECCHIE, INVARIATE)
 // =================================================================
 if (window.DXFWriter) {
-    if (!window.DXFWriter.prototype._getLineDxf) {
-        window.DXFWriter.prototype._getLineDxf = function (x1, y1, x2, y2, layer = "0") { // Aggiunto layer default
-            return `0\nLINE\n8\n${layer}\n62\n0\n10\n${x1}\n20\n${y1}\n11\n${x2}\n21\n${y2}\n`;
-        };
-    }
-    if (!window.DXFWriter.prototype._getArcDxf) {
-        window.DXFWriter.prototype._getArcDxf = function (cx, cy, r, startA_deg, endA_deg, layer = "0") {
-            // 50: Start Angle (degrees), 51: End Angle (degrees)
-            return `0\nARC\n8\n${layer}\n62\n0\n10\n${cx}\n20\n${cy}\n40\n${r}\n50\n${startA_deg}\n51\n${endA_deg}\n`;
-        };
-    }
-    // Aggiungo _getArcDxf qui fuori, nel caso serva per l'export DXF
-    if (!window.DXFWriter.prototype._getArcDxf) {
-        window.DXFWriter.prototype._getArcDxf = function (cx, cy, r, startA, endA, layer = "0") {
-            return `0\nARC\n8\n${layer}\n62\n0\n10\n${cx}\n20\n${cy}\n40\n${r}\n50\n${startA}\n51\n${endA}\n`;
-        };
+
+    // 🔹 Utility per convertire #RRGGBB in valore RGB decimale DXF
+    function colorHexToDXF420(hex) {
+        if (!hex || typeof hex !== "string" || !hex.startsWith("#")) return "";
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return (r << 16) + (g << 8) + b; // RGB integer (0–16777215)
     }
 
-    if (!window.DXFWriter.prototype._getTextDxf) {
-        window.DXFWriter.prototype._getTextDxf = function (x, y, h, t, layer = "0") { // Aggiunto layer default
-            return `0\nTEXT\n8\n${layer}\n62\n0\n10\n${x}\n20\n${y}\n40\n${h}\n1\n${t}\n`;
-        };
-    }
+    // 🔹 LINE
+// 🔹 LINE 
+    window.DXFWriter.prototype._getLineDxf = function (x1, y1, x2, y2, color = "#000000", ltype = "CONTINUOUS", layer = "0") {
+        const rgb = colorHexToDXF420(color);
+        const ltypeCode = `6\n${ltype}\n`; // Codice DXF 6 per il Tipo di Linea
+        return (
+            `0\nLINE\n8\n${layer}\n` +
+            ltypeCode +
+            `62\n256\n420\n${rgb}\n` + // colore RGB personalizzato
+            `10\n${x1}\n20\n${y1}\n11\n${x2}\n21\n${y2}\n`
+        );
+    };
 
-    if (!window.DXFWriter.prototype._getXDataDxf) {
-        window.DXFWriter.prototype._getXDataDxf = function (dist) {
-            const appID = "DXFMEASURE";
-            return `1001\n${appID}\n1002\n{\n1070\n2000\n1040\n${dist}\n1002\n}\n`;
-        };
-    }
+    // 🔹 ARC
+   // 🔹 ARC (MODIFICATA: AGGIUNTO LTYPE)
+    window.DXFWriter.prototype._getArcDxf = function (cx, cy, r, startA, endA, color = "#000000",ltype = "CONTINUOUS", layer = "0") {
+        const rgb = colorHexToDXF420(color);
+        const ltypeCode = `6\n${ltype}\n`; // Codice DXF 6 per il Tipo di Linea
 
-    // --- Funzione addDistance (VECCHIA, INVARIATA ma ora usa layer) ---
-    if (!window.DXFWriter.prototype.addDistance) {
-        window.DXFWriter.prototype.addDistance = function (x1, y1, x2, y2, dist, textX, textY, textHeight, layer = "DIMENSIONS") { // Aggiunto layer
-            const lineDxf = this._getLineDxf(x1, y1, x2, y2, layer); // Passa il layer
-            const textDxf = this._getTextDxf(textX, textY, textHeight, dist + " mm", layer); // Passa il layer
-            const xdataDxf = this._getXDataDxf(dist);
-            return lineDxf + textDxf + xdataDxf;
-        };
+        return (
+            `0\nARC\n8\n${layer}\n` +
+            ltypeCode +
+            `62\n256\n420\n${rgb}\n` +
+            `10\n${cx}\n20\n${cy}\n40\n${r}\n50\n${startA}\n51\n${endA}\n`
+        );
+    };
 
+    // 🔹 CIRCLE
+   // 🔹 CIRCLE (MODIFICATA: AGGIUNTO LTYPE)
+    window.DXFWriter.prototype._getCircleDxf = function (cx, cy, r, color = "#000000",ltype = "CONTINUOUS", layer = "0") {
+        const rgb = colorHexToDXF420(color);
+        const ltypeCode = `6\n${ltype}\n`; // Codice DXF 6 per il Tipo di Linea
 
-    }
-    if (!window.DXFWriter.prototype._getCircleDxf) {
-        window.DXFWriter.prototype._getCircleDxf = function (cx, cy, r, layer = "0") {
-            // 10, 20 = Centro (x, y), 40 = Raggio
-            return `0\nCIRCLE\n8\n${layer}\n62\n0\n10\n${cx}\n20\n${cy}\n40\n${r}\n`;
-        };
-    }
+        return (
+            `0\nCIRCLE\n8\n${layer}\n` +
+            ltypeCode +
+            `62\n256\n420\n${rgb}\n` +
+            `10\n${cx}\n20\n${cy}\n40\n${r}\n`
+        );
+    };
 
-    if (!window.DXFWriter.prototype._getEllipseDxf) {
-    // cx, cy: centro
-    // rX_mm: raggio maggiore in mm
-    // rY_ratio: rapporto (raggio minore / raggio maggiore)
-    // rotation_rad: angolo di rotazione in radianti
-    window.DXFWriter.prototype._getEllipseDxf = function (cx, cy, rX_mm, rY_ratio, rotation_rad, layer = "0") {
-        // Il vettore asse maggiore è RELATIVO al centro!
+    // 🔹 ELLIPSE
+ // 🔹 ELLIPSE (MODIFICATA: AGGIUNTO LTYPE)
+    window.DXFWriter.prototype._getEllipseDxf = function (cx, cy, rX_mm, rY_ratio, rotation_rad, color = "#000000",ltype = "CONTINUOUS", layer = "0") {
+        const rgb = colorHexToDXF420(color);
         const majorVecX = rX_mm * Math.cos(rotation_rad);
         const majorVecY = rX_mm * Math.sin(rotation_rad);
+        const ltypeCode = `6\n${ltype}\n`; // Codice DXF 6 per il Tipo di Linea
 
-        // DXF ELLIPSE richiede:
-        // 10,20 = centro
-        // 11,21 = vettore asse maggiore (relativo)
-        // 40 = rapporto minore/maggiore
-        // 41,42 non servono qui (angoli di start/end)
         return (
-            `0\nELLIPSE\n8\n${layer}\n62\n0\n` +
+            `0\nELLIPSE\n8\n${layer}\n` +
+            ltypeCode +
+            `62\n256\n420\n${rgb}\n` +
             `10\n${cx}\n20\n${cy}\n` +
             `11\n${majorVecX}\n21\n${majorVecY}\n` +
-            `40\n${rY_ratio}\n` +
-            `41\n0.0\n42\n6.2831853\n`
+            `40\n${rY_ratio}\n41\n0.0\n42\n6.2831853\n`
+        );
+    };
+
+    // 🔹 TEXT (per le quote)
+    window.DXFWriter.prototype._getTextDxf = function (x, y, h, t, color = "#00FF00", layer = "DIMENSIONS") {
+        const rgb = colorHexToDXF420(color);
+        return (
+            `0\nTEXT\n8\n${layer}\n` +
+            `62\n256\n420\n${rgb}\n` +
+            `10\n${x}\n20\n${y}\n40\n${h}\n1\n${t}\n`
         );
     };
 }
 
-}
+// 🔹 POLYLINE (NUOVA FUNZIONE: per il rettangolo e le future polilinee)
+    window.DXFWriter.prototype._getPolylineDxf = function (vertices, color = "#000000", ltype = "CONTINUOUS", layer = "0") {
+        // Se non hai già definito colorHexToDXF420, assicurati che sia presente.
+        const rgb = colorHexToDXF420(color);
+        const ltypeCode = `6\n${ltype}\n`;
+        
+        // Iniziamo l'entità LWPOLYLINE
+        let dxfString = 
+            `0\nLWPOLYLINE\n8\n${layer}\n` +
+            ltypeCode +
+            `62\n256\n420\n${rgb}\n` +
+            `90\n${vertices.length}\n` + // Codice 90: Numero di vertici
+            `70\n1\n`; // Codice 70, Flag 1: Indica che la polilinea è chiusa (essenziale per un rettangolo)
+
+        // Aggiungiamo tutti i vertici (coordinate 10/20)
+        vertices.forEach(v => {
+            dxfString += `10\n${v.x}\n20\n${v.y}\n`;
+        });
+        return dxfString;
+    };
